@@ -1,7 +1,6 @@
 package clause
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/doug-martin/goqu/v9"
@@ -9,29 +8,44 @@ import (
 )
 
 func SetOrder(sortList []string, sortMap map[string]string, defaultSorts []string) []exp.OrderedExpression {
-	var orders []exp.OrderedExpression
-	if len(sortList) == 0 && len(defaultSorts) > 0 {
-		sortList = defaultSorts
-	}
-	for _, defaultSort := range defaultSorts {
-		if !slices.Contains(sortList, defaultSort) {
-			sortList = append(sortList, defaultSort)
+	orders := make([]exp.OrderedExpression, 0, len(sortList)+len(defaultSorts))
+
+	usedFields := make(map[string]struct{})
+
+	appendOrder := func(sort string) {
+		isDesc := strings.HasPrefix(sort, "-")
+		key := strings.TrimPrefix(sort, "-")
+
+		// Allowlist 검증
+		field, ok := sortMap[key]
+		if !ok || field == "" {
+			return
 		}
-	}
-	for _, sort := range sortList {
-		key := strings.Replace(sort, "-", "", 1)
-		var o exp.OrderedExpression
-		field := sortMap[key]
-		if field == "" {
-			continue
+
+		// 동일한 컬럼의 중복 정렬 방지
+		if _, exists := usedFields[field]; exists {
+			return
 		}
+
 		ie := goqu.I(field)
-		if strings.HasPrefix(sort, "-") {
-			o = ie.Desc().NullsLast()
+
+		if isDesc {
+			orders = append(orders, ie.Desc().NullsLast())
 		} else {
-			o = ie.Asc().NullsLast()
+			orders = append(orders, ie.Asc().NullsLast())
 		}
-		orders = append(orders, o)
+
+		usedFields[field] = struct{}{}
+	}
+
+	// 사용자 정렬 조건 우선 적용
+	for _, sort := range sortList {
+		appendOrder(sort)
+	}
+
+	// 기본 정렬 조건 추가
+	for _, sort := range defaultSorts {
+		appendOrder(sort)
 	}
 
 	return orders
