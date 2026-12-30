@@ -1,14 +1,15 @@
 package s3
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
 
-	"github.com/aws/aws-sdk-go/aws"
-	"github.com/aws/aws-sdk-go/service/s3"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/machinerd/go-module/idgen"
 )
 
@@ -20,7 +21,7 @@ func (s *S3Service) TransferObjectIfNotExist(filename string) error {
 		Key:    aws.String(destKey),
 	}
 
-	_, err := s.svc.HeadObject(headInput)
+	_, err := s.svc.HeadObject(context.TODO(), headInput)
 	if err == nil {
 		return nil
 	}
@@ -86,7 +87,7 @@ func (s *S3Service) TransferObject(sourceKey string, destKey string) error {
 		Key:        aws.String(destKey),
 		CopySource: aws.String(sourceKey),
 	}
-	_, err := s.svc.CopyObject(input)
+	_, err := s.svc.CopyObject(context.TODO(), input)
 	if err != nil {
 		return err
 	}
